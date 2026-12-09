@@ -1,0 +1,18 @@
+[theme]
+base = "light"
+primaryColor = "#2457d6"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef0f4"
+textColor = "#1c2330"
+borderColor = "#e2e5eb"
+baseRadius = "8px"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[server]
+# static/ — анімації на головній
+enableStaticServing = true

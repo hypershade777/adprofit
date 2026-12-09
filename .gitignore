@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+.env
+.claude/
+.streamlit/secrets.toml
+*.mp4
