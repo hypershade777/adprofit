@@ -136,9 +136,10 @@ lang_spot.segmented_control("Language", ["UA", "EN"], default="UA", key="lang",
                             label_visibility="collapsed")
 with key_spot.popover("Gemini API", icon=":material/key:", width="stretch"):
     # Підпис і підказка однакові в обох мовах, інакше поле очищається при перемиканні.
-    typed = st.text_input("Gemini API key", type="password", placeholder="AIza…", key="gemini_key")
-    if saved_key():
-        st.caption(t("Ключ уже налаштований.", "A key is already configured."))
+    typed = st.text_input("Gemini API key", type="password", placeholder="AIza…", key="gemini_key",
+                          autocomplete="off")
+    st.caption(t("Ключ живе лише в цій вкладці: після оновлення сторінки його треба вставити знову.",
+                 "The key lives only in this tab: after a reload you paste it again."))
     st.caption(t("Безкоштовний ключ: [Google AI Studio](https://aistudio.google.com/apikey). "
                  "У Gemini надсилаються назви кампаній і цифри зі звіту.",
                  "Free key: [Google AI Studio](https://aistudio.google.com/apikey). "

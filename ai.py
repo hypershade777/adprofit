@@ -63,6 +63,8 @@ If the table has rows with the verdict "Scale", one step must be to raise their 
 def explain(api_key: str, prompt: str, model: str = DEFAULT_MODEL, waits=(3, 8)) -> str:
     if not (api_key or "").strip():
         raise ValueError(t("Вкажи ключ Gemini.", "Enter your Gemini key."))
+    if not api_key.strip().isascii():
+        raise ValueError(t("Це не схоже на ключ Gemini.", "This does not look like a Gemini key."))
     body = {"model": model.strip(), "messages": [{"role": "user", "content": prompt}], "max_tokens": 2000}
     headers = {"Authorization": f"Bearer {api_key.strip()}"}
     for attempt in range(len(waits) + 1):
