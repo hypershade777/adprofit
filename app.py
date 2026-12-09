@@ -1,6 +1,7 @@
 import hashlib
+import hmac
 import html
-import os
+from urllib.parse import urlparse
 from pathlib import Path
 
 import pandas as pd
@@ -28,6 +29,23 @@ VERDICTS = {
 
 st.set_page_config(page_title=t("AdProfit — аналіз рекламного звіту", "AdProfit — ad report analysis"),
                    page_icon=brand.favicon(), layout="centered")
+
+# Сайт відкривається лише за посиланням із ?k=…; тут зберігається тільки хеш. Локально відкритий.
+ACCESS_HASH = "96d36d3750b0f92851d819c1fd71f8744332cb9d9fcc3d8daedecc6eb9f3e870"
+
+
+def allowed(url: str, given: str) -> bool:
+    if urlparse(url or "").hostname in (None, "localhost", "127.0.0.1"):
+        return True
+    return hmac.compare_digest(hashlib.sha256(given.encode()).hexdigest(), ACCESS_HASH)
+
+
+if not st.session_state.get("access"):
+    if not allowed(st.context.url, str(st.query_params.get("k", ""))):
+        st.title("AdProfit")
+        st.write("Доступ лише за посиланням-запрошенням. Відкрий надіслане посилання повністю.")
+        st.stop()
+    st.session_state["access"] = True
 st.html(background.HTML, unsafe_allow_javascript=True)
 st.markdown("""
 <style>
@@ -113,14 +131,6 @@ st.markdown('<div class="masthead">' + brand.img_tag() + '<div><p class="brand">
             unsafe_allow_html=True)
 
 
-def saved_key() -> str:
-    try:
-        key = str(st.secrets.get("GEMINI_API_KEY", ""))
-    except Exception:  # файлу secrets немає
-        key = ""
-    return key or os.environ.get("GEMINI_API_KEY", "")
-
-
 _, lang_spot, key_spot = st.columns([2, 1, 1])
 lang_spot.segmented_control("Language", ["UA", "EN"], default="UA", key="lang",
                             label_visibility="collapsed")
@@ -136,11 +146,11 @@ with key_spot.popover("Gemini API", icon=":material/key:", width="stretch"):
     if st.button(t("Перевірити підключення", "Test connection")):
         try:
             with st.spinner(t("Перевіряю…", "Checking…")):
-                ai.explain(typed.strip() or saved_key(), "Reply with one word: ok", waits=())
+                ai.explain(typed.strip(), "Reply with one word: ok", waits=())
             st.success(t("Gemini підключений і відповідає.", "Gemini is connected and responding."))
         except ValueError as exc:
             st.error(str(exc))
-api_key = typed.strip() or saved_key()
+api_key = typed.strip()  # лише ключ відвідувача: на сервері ключа немає
 
 
 def home():

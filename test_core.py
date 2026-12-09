@@ -201,3 +201,13 @@ def test_example_button():
     assert any(h.value.startswith("Порівняння") for h in app.subheader) and len(app.metric) > 4
     next(b for b in app.button if b.label == "Закрити приклад").click().run()
     assert not app.metric
+
+
+def test_published_site_needs_the_link():
+    source = (HERE / "app.py").read_text(encoding="utf-8")
+    assert "GEMINI_API_KEY" not in source and "st.secrets" not in source
+    body = source[source.index("ACCESS_HASH = "):source.index("if not st.session_state.get(\"access\")")]
+    scope = {}
+    exec("import hashlib, hmac" + chr(10) + "from urllib.parse import urlparse" + chr(10) + body, scope)
+    assert scope["allowed"]("http://localhost:8518/", "")
+    assert not scope["allowed"]("https://adprofit-ai.streamlit.app/", "wrong")
