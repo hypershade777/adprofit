@@ -126,7 +126,7 @@ def test_ai_call_is_mocked(monkeypatch):
 def test_app_renders():
     app = AppTest.from_file(str(HERE / "app.py"), default_timeout=30).run()
     assert not app.exception and not app.error
-    assert [t.label for t in app.tabs] == ["Головна", "Аналіз кампанії"]
+    assert [t.label for t in app.tabs] == ["Головна", "Аналіз кампанії", "Порівняння CSV"]
 
 
 @pytest.mark.parametrize("status,ok", [(200, True), (400, False)])
@@ -159,7 +159,7 @@ def test_english_mode():
     app.session_state["lang"] = "EN"
     app.run()
     assert not app.exception
-    assert [tab.label for tab in app.tabs] == ["Home", "Campaign analysis"]
+    assert [tab.label for tab in app.tabs] == ["Home", "Campaign analysis", "Compare CSVs"]
     page = " ".join(m.value for m in app.markdown if "<style>" not in m.value)
     assert not re.search("[А-Яа-яІіЇїЄє]", page)
 
@@ -211,3 +211,30 @@ def test_published_site_needs_the_link():
     exec("import hashlib, hmac" + chr(10) + "from urllib.parse import urlparse" + chr(10) + body, scope)
     assert scope["allowed"]("http://localhost:8518/", "")
     assert not scope["allowed"]("https://adprofit-ai.streamlit.app/", "wrong")
+
+
+def test_period_pair_demo(monkeypatch):
+    monkeypatch.delenv("ADPROFIT_COMPARE_URL", raising=False)
+    app = AppTest.from_file(str(HERE / "app.py"), default_timeout=30).run()
+    next(b for b in app.button if b.label == "Показати приклад CSV").click().run()
+    assert not app.exception and not app.error
+    assert app.dataframe[0].value.iloc[0]["Поточний період"] == "130.00 USD"
+    assert app.dataframe[1].value.set_index("Кампанія").loc["Launch", "Статус"] == "Нова"
+    assert app.dataframe[1].value.set_index("Кампанія").loc["Legacy", "Статус"] == "Зникла"
+
+
+def test_period_pair_validation_and_undefined_metrics():
+    from period_metrics import InvalidCSV, compare_pair
+
+    fixtures = HERE / "demo" / "period_pair"
+    previous = (fixtures / "previous.csv").read_bytes()
+    current = (fixtures / "current.csv").read_bytes()
+    result = compare_pair(previous, current, "USD")
+    assert float(result["account"]["change"]["ctr_pp"]) == pytest.approx(4 / 3)
+    assert float(result["account"]["change"]["cpc_pct"]) == pytest.approx(-310 / 7)
+    silent = next(row for row in result["campaigns"] if row["campaign"] == "Silent")
+    assert silent["current"]["ctr"] is None and silent["current"]["cpc"] is None
+    with pytest.raises(InvalidCSV) as error:
+        compare_pair(previous, current.replace(b"90.00", b"-90.00"), "USD")
+    assert (error.value.details["period"], error.value.details["row"], error.value.details["field"]) == (
+        "current", 2, "spend")

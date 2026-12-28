@@ -13,6 +13,7 @@ import brand
 import compare
 import core
 import pdf_report
+from period_tab import period_comparison
 import tables
 from i18n import set_lang, t
 
@@ -508,8 +509,14 @@ These are our own heuristics, not ad platform rules.
 """))
 
 
-tab_home, tab_report = st.tabs([t("Головна", "Home"), t("Аналіз кампанії", "Campaign analysis")])
+tab_home, tab_report, tab_periods = st.tabs([
+    t("Головна", "Home"),
+    t("Аналіз кампанії", "Campaign analysis"),
+    t("Порівняння CSV", "Compare CSVs"),
+])
 with tab_home:
     home()
 with tab_report:
     analysis()
+with tab_periods:
+    period_comparison()

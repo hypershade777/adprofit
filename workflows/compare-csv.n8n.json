@@ -1,0 +1,121 @@
+{
+  "id": "AdProfitWeb00001",
+  "name": "AdProfit · Web CSV Comparison",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "adprofit-compare",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "de519c50-32ee-4a58-b559-52a977a7542b",
+      "webhookId": "32548728-75b5-4a6e-94e5-e83b145f88c4",
+      "name": "Two CSVs",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8004/v1/compare",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "currency",
+              "value": "={{ [].concat($json.body.currency ?? 'USD')[0] }}"
+            },
+            {
+              "name": "lang",
+              "value": "={{ [].concat($json.body.lang ?? 'uk')[0] }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "previous",
+              "inputDataFieldName": "={{ $binary.previous ? 'previous' : 'previous0' }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "current",
+              "inputDataFieldName": "={{ $binary.current ? 'current' : 'current0' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "c940acb6-7c9e-477f-aa1b-1ac35bb106d5",
+      "name": "Compare via API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "id": "61c9665b-1ae1-42cb-87ad-e4fce483a62f",
+      "name": "Return comparison",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Two CSVs": {
+      "main": [
+        [
+          {
+            "node": "Compare via API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare via API": {
+      "main": [
+        [
+          {
+            "node": "Return comparison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "tags": []
+}
