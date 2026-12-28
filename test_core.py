@@ -218,9 +218,29 @@ def test_period_pair_demo(monkeypatch):
     app = AppTest.from_file(str(HERE / "app.py"), default_timeout=30).run()
     next(b for b in app.button if b.label == "Показати приклад CSV").click().run()
     assert not app.exception and not app.error
+    assert any(c.value == "Маршрут розрахунку · Streamlit" for c in app.caption)
     assert app.dataframe[0].value.iloc[0]["Поточний період"] == "130.00 USD"
     assert app.dataframe[1].value.set_index("Кампанія").loc["Launch", "Статус"] == "Нова"
     assert app.dataframe[1].value.set_index("Кампанія").loc["Legacy", "Статус"] == "Зникла"
+
+
+def test_period_pair_n8n_execution_marker(monkeypatch):
+    from types import SimpleNamespace
+
+    from period_metrics import compare_pair
+
+    def post(url, *, data, files, timeout):
+        assert url == "http://localhost:5678/webhook/adprofit-compare"
+        report = compare_pair(files["previous"][1], files["current"][1], data["currency"])
+        return SimpleNamespace(status_code=200, headers={"X-AdProfit-Execution-ID": "42"},
+                               raise_for_status=lambda: None, json=lambda: report)
+
+    monkeypatch.setenv("ADPROFIT_COMPARE_URL", "http://localhost:5678/webhook/adprofit-compare")
+    monkeypatch.setattr("period_tab.requests.post", post)
+    app = AppTest.from_file(str(HERE / "app.py"), default_timeout=30).run()
+    next(b for b in app.button if b.label == "Показати приклад CSV").click().run()
+    assert not app.exception and not app.error
+    assert any(c.value == "Маршрут розрахунку · Streamlit → n8n → FastAPI · запуск #42" for c in app.caption)
 
 
 def test_period_pair_validation_and_undefined_metrics():

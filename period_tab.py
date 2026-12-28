@@ -1,6 +1,7 @@
 """Two-period comparison in the existing AdProfit interface."""
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -14,10 +15,17 @@ DEMO_PAIR = Path(__file__).parent / "demo" / "period_pair"
 CURRENCIES = ("USD", "EUR", "UAH", "PLN", "GBP", "CAD")
 
 
+@dataclass
+class ComparisonResult:
+    report: dict
+    via_http: bool = False
+    execution_id: str = ""
+
+
 def request_comparison(previous, current, currency):
     endpoint = os.getenv("ADPROFIT_COMPARE_URL")
     if not endpoint:
-        return compare_pair(previous, current, currency)
+        return ComparisonResult(compare_pair(previous, current, currency))
     response = requests.post(
         endpoint, data={"currency": currency, "lang": t("uk", "en")}, files={
             "previous": ("previous.csv", previous, "text/csv"),
@@ -28,7 +36,8 @@ def request_comparison(previous, current, currency):
         if isinstance(detail, dict) and isinstance(detail.get("message"), str):
             raise ValueError(detail["message"])
     response.raise_for_status()
-    return response.json()
+    execution_id = response.headers.get("X-AdProfit-Execution-ID", "")
+    return ComparisonResult(response.json(), via_http=True, execution_id=execution_id)
 
 
 def metric_specs(currency):
@@ -63,10 +72,18 @@ def metric_row(item, metric, specs):
 
 
 def show_report(result):
-    specs = metric_specs(result["currency"])
+    route = "Streamlit"
+    if result.execution_id:
+        route = f"Streamlit → n8n → FastAPI · {t('запуск', 'execution')} #{result.execution_id}"
+    elif result.via_http:
+        route = "Streamlit → HTTP API"
+    st.caption(f"{t('Маршрут розрахунку', 'Comparison route')} · {route}")
+
+    report = result.report
+    specs = metric_specs(report["currency"])
     st.subheader(t("Підсумок акаунта", "Account overview"))
     label = t("Показник", "Metric")
-    summary = [{label: specs[metric][0], **metric_row(result["account"], metric, specs)}
+    summary = [{label: specs[metric][0], **metric_row(report["account"], metric, specs)}
                for metric in specs]
     relative = t("Зміна, %", "Change, %")
     frame = pd.DataFrame(summary).fillna("—")
@@ -79,7 +96,7 @@ def show_report(result):
     names = {"new": t("Нова", "New"), "removed": t("Зникла", "Removed"), "existing": "—"}
     campaigns = [{t("Кампанія", "Campaign"): item["campaign"],
                   t("Статус", "Status"): names[item["status"]],
-                  **metric_row(item, metric, specs)} for item in result["campaigns"]]
+                  **metric_row(item, metric, specs)} for item in report["campaigns"]]
     st.dataframe(campaigns, hide_index=True, width="stretch")
 
 
@@ -99,10 +116,10 @@ def period_comparison():
         demo = st.form_submit_button(t("Показати приклад CSV", "Try sample CSVs"))
 
     if submit or demo:
-        st.session_state.pop("period_result", None)
+        st.session_state.pop("period_comparison_result", None)
         try:
             if demo:
-                st.session_state["period_result"] = request_comparison(
+                st.session_state["period_comparison_result"] = request_comparison(
                     (DEMO_PAIR / "previous.csv").read_bytes(),
                     (DEMO_PAIR / "current.csv").read_bytes(), "USD")
             elif previous is None or current is None:
@@ -111,11 +128,11 @@ def period_comparison():
                 for file, period in ((previous, "previous"), (current, "current")):
                     if file.size > MAX_BYTES:
                         raise InvalidCSV(period, t("розмір перевищує 512 КіБ", "file exceeds 512 KiB"))
-                st.session_state["period_result"] = request_comparison(
+                st.session_state["period_comparison_result"] = request_comparison(
                     previous.getvalue(), current.getvalue(), currency)
         except requests.RequestException:
             st.error(t("Сервіс порівняння тимчасово недоступний.", "The comparison service is unavailable."))
         except ValueError as exc:
             st.error(str(exc))
-    if result := st.session_state.get("period_result"):
+    if result := st.session_state.get("period_comparison_result"):
         show_report(result)

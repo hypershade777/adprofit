@@ -73,7 +73,15 @@
         "respondWith": "json",
         "responseBody": "={{ $json.body }}",
         "options": {
-          "responseCode": "={{ $json.statusCode }}"
+          "responseCode": "={{ $json.statusCode }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-AdProfit-Execution-ID",
+                "value": "={{ $execution.id }}"
+              }
+            ]
+          }
         }
       },
       "id": "61c9665b-1ae1-42cb-87ad-e4fce483a62f",
